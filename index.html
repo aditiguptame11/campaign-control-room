@@ -86,7 +86,7 @@ tr.hot td{background:color-mix(in srgb,var(--danger) 6%,transparent)}
 .legend span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
 
 /* Review */
-.review{display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start}
+.review{display:grid;grid-template-columns:minmax(300px,340px) minmax(0,1fr);gap:16px;align-items:start}
 .queue{padding:8px}
 .queue-head{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px 8px}
 .qitem{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:10px 12px;margin-bottom:2px}
@@ -114,13 +114,13 @@ tr.hot td{background:color-mix(in srgb,var(--danger) 6%,transparent)}
 .lanes{display:flex;gap:14px;font-size:12px;color:var(--dim);margin:6px 0 0 50px}
 .lanes span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
 
-.transcript{padding:8px 20px;max-height:420px;overflow:auto}
-.turn{display:grid;grid-template-columns:52px 74px 1fr;gap:10px;padding:10px 8px;border-radius:8px;transition:background .2s}
+.transcript{padding:8px 12px;max-height:min(520px,calc(100vh - 300px));overflow:auto;scrollbar-gutter:stable;scrollbar-color:var(--dim) transparent}
+.turn{display:grid;grid-template-columns:44px 66px minmax(0,1fr);gap:8px;padding:8px 4px;border-radius:8px;transition:background .2s}
 .turn.now{background:var(--input)}
 .turn .t{font-family:var(--mono);font-size:11px;color:var(--dim);padding-top:3px}
 .turn .spk{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}
 .turn .spk.agent{color:var(--agent)} .turn .spk.borrower{color:var(--muted)}
-.turn .orig{font-size:16px;line-height:1.6}
+.turn .orig{font-size:15px;line-height:1.5}
 .turn .gloss{font-size:13px;color:var(--muted)}
 .flag{margin-top:8px;border-left:2px solid var(--c);padding:6px 10px;font-size:13px;background:color-mix(in srgb,var(--c) 8%,transparent);border-radius:0 6px 6px 0}
 .flag .fx{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
