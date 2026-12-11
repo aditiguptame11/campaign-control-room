@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaign Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Trispace:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;500&family=Noto+Sans+Tamil:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap" rel="stylesheet">
+<style>
+/* Tokens lifted from platform.navana.ai so this sits inside their system */
+:root{
+  --canvas:#1d1311; --panel:#231614; --input:#201313; --line:#3a2723;
+  --cream:#fff4ed; --muted:#b08b82; --dim:#7d6560; --orange:#ff6d38; --highlight:#ffc7a8;
+  --success:#3dd598; --warning:#ffbe56; --danger:#ff6b6b; --agent:#fff4ed; --borrower:#8c726b;
+  --sans:"Satoshi","Noto Sans Devanagari","Noto Sans Tamil",system-ui,sans-serif;
+  --mono:"Trispace",ui-monospace,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){:root{
+  --canvas:#fdfaf8; --panel:#fff; --input:#fff; --line:#eadcd5;
+  --cream:#2e1d18; --muted:#874545; --dim:#9c7168; --orange:#d4501c; --highlight:#a8471f;
+  --success:#1f9d6b; --warning:#a16207; --danger:#c0362c; --agent:#2e1d18; --borrower:#cdb9b2;
+  color-scheme:light;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--canvas);color:var(--cream);font:15px/1.5 var(--sans)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
+.mono{font-family:var(--mono);font-feature-settings:"tnum"}
+.muted{color:var(--muted)}
+
+/* Top bar */
+header{display:flex;align-items:center;gap:20px;padding:14px 24px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.crumb{font-family:var(--mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim)}
+.title{font-weight:700;font-size:17px}
+.live{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--success)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--success);box-shadow:0 0 0 0 var(--success);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 6px transparent}}
+nav{margin-left:auto;display:flex;gap:4px;background:var(--input);border:1px solid var(--line);border-radius:10px;padding:3px}
+nav button{background:none;border:0;padding:6px 14px;border-radius:7px;font-weight:500;color:var(--muted)}
+nav button[aria-selected=true]{background:var(--panel);color:var(--cream);box-shadow:inset 0 0 0 1px var(--line)}
+nav .count{font-family:var(--mono);font-size:11px;margin-left:6px;color:var(--orange)}
+
+main{padding:20px 24px 48px;max-width:1320px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+h2{font-size:13px;font-family:var(--mono);font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);margin:0 0 12px}
+
+/* Alert */
+.alert{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:start;padding:18px 20px;border-color:color-mix(in srgb,var(--orange) 45%,var(--line));background:color-mix(in srgb,var(--orange) 7%,var(--panel))}
+.alert .when{font-family:var(--mono);font-size:12px;color:var(--orange);padding-top:3px}
+.alert p{margin:0}
+.alert strong{font-weight:700}
+.alert .why{color:var(--muted);margin-top:4px;font-size:14px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:var(--input);border-radius:9px;padding:8px 14px;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:linear-gradient(90deg,#b8532c,#6d3b2c);border-color:transparent;color:#fff4ed}
+.btn.small{padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:default}
+
+/* Board grid */
+.grid{display:grid;grid-template-columns:1.35fr 1fr;gap:16px;margin-top:16px}
+.grid .wide{grid-column:1/-1}
+.panel.pad{padding:18px 20px}
+table{width:100%;border-collapse:collapse}
+th{font-family:var(--mono);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--dim);text-align:right;padding:0 10px 10px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+td{text-align:right;padding:11px 10px;border-top:1px solid var(--line);font-family:var(--mono);font-size:14px}
+td:first-child{font-family:var(--sans);font-weight:500;font-size:15px}
+td .delta{display:block;font-size:11px}
+.bad{color:var(--danger)} .good{color:var(--success)} .warn{color:var(--warning)}
+tr.hot td{background:color-mix(in srgb,var(--danger) 6%,transparent)}
+.spark{vertical-align:middle;margin-right:8px}
+
+.fails{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.fails h3{font-size:14px;margin:0 0 2px}
+.fails .sub{font-size:12px;color:var(--dim);margin:0 0 10px}
+.bar{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px;margin-bottom:9px}
+.bar .track{grid-column:1/-1;height:5px;border-radius:3px;background:var(--input);overflow:hidden}
+.bar .track b{display:block;height:100%;border-radius:3px}
+.bar .n{font-family:var(--mono)}
+
+#chart text{font-family:var(--mono)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:6px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+
+/* Review */
+.review{display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start}
+.queue{padding:8px}
+.queue-head{display:flex;justify-content:space-between;align-items:baseline;padding:10px 12px 8px}
+.qitem{display:block;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:10px;padding:10px 12px;margin-bottom:2px}
+.qitem:hover{background:var(--input)}
+.qitem[aria-current=true]{background:var(--input);border-color:var(--line)}
+.qtop{display:flex;justify-content:space-between;gap:8px;font-size:14px}
+.qtop .who{font-weight:500}
+.qmeta{font-family:var(--mono);font-size:11px;color:var(--dim);margin:2px 0 6px;display:flex;gap:10px}
+.verdict-tag{font-family:var(--mono);font-size:11px;padding:1px 7px;border-radius:20px;border:1px solid var(--line)}
+.verdict-tag.pass{color:var(--success);border-color:color-mix(in srgb,var(--success) 40%,transparent)}
+.verdict-tag.fail{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,transparent)}
+.strip{display:block;width:100%;height:auto}
+
+.detail{padding:0;overflow:hidden}
+.dhead{padding:18px 20px 6px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.dhead h3{margin:0;font-size:19px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:20px;background:var(--input);border:1px solid var(--line);color:var(--muted)}
+.player{padding:6px 20px 14px;border-bottom:1px solid var(--line)}
+.player-row{display:flex;align-items:center;gap:12px}
+.play{width:38px;height:38px;border-radius:50%;border:0;background:var(--orange);color:#1d1311;display:grid;place-items:center;flex:none}
+.play svg{width:14px;height:14px}
+.clock{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:84px;text-align:right}
+.bigstrip{flex:1;min-width:0;cursor:pointer}
+.lanes{display:flex;gap:14px;font-size:12px;color:var(--dim);margin:6px 0 0 50px}
+.lanes span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;background:var(--c)}
+
+.transcript{padding:8px 20px;max-height:420px;overflow:auto}
+.turn{display:grid;grid-template-columns:52px 74px 1fr;gap:10px;padding:10px 8px;border-radius:8px;transition:background .2s}
+.turn.now{background:var(--input)}
+.turn .t{font-family:var(--mono);font-size:11px;color:var(--dim);padding-top:3px}
+.turn .spk{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-top:3px}
+.turn .spk.agent{color:var(--agent)} .turn .spk.borrower{color:var(--muted)}
+.turn .orig{font-size:16px;line-height:1.6}
+.turn .gloss{font-size:13px;color:var(--muted)}
+.flag{margin-top:8px;border-left:2px solid var(--c);padding:6px 10px;font-size:13px;background:color-mix(in srgb,var(--c) 8%,transparent);border-radius:0 6px 6px 0}
+.flag .fx{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.empty{padding:28px 8px;color:var(--muted)}
+
+.fixform{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;font-size:12px}
+.fixform label{display:grid;gap:4px;color:var(--dim);font-family:var(--mono);text-transform:uppercase;letter-spacing:.04em;font-size:10px}
+.fixform input{font:14px var(--sans);color:var(--cream);background:var(--input);border:1px solid var(--line);border-radius:7px;padding:7px 9px}
+.fixform .fx{grid-column:1/-1}
+
+.verdict{display:flex;align-items:center;gap:10px;padding:14px 20px;border-top:1px solid var(--line);flex-wrap:wrap}
+.verdict .keys{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--dim)}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px}
+.reasons{display:flex;gap:6px;flex-wrap:wrap;padding:0 20px 14px}
+.reasons button{font-size:13px;border:1px solid var(--line);background:none;border-radius:20px;padding:4px 11px}
+.reasons button[aria-pressed=true]{border-color:var(--danger);color:var(--danger)}
+
+/* Drawer */
+.scrim{position:fixed;inset:0;background:rgba(10,5,4,.55);opacity:0;pointer-events:none;transition:opacity .2s}
+.scrim.open{opacity:1;pointer-events:auto}
+aside{position:fixed;top:0;right:0;height:100%;width:min(520px,100%);background:var(--panel);border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s ease;display:flex;flex-direction:column;z-index:5}
+aside.open{transform:none}
+aside header{border-bottom:1px solid var(--line)}
+aside .body{padding:18px 24px;overflow:auto;flex:1}
+aside dl{display:grid;grid-template-columns:110px 1fr;gap:10px 14px;margin:0 0 18px;font-size:14px}
+aside dt{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim);padding-top:2px}
+aside dd{margin:0}
+.route{display:flex;gap:6px;flex-wrap:wrap}
+.route button{border:1px solid var(--line);background:none;border-radius:20px;padding:3px 11px;font-size:13px}
+.route button[aria-pressed=true]{border-color:var(--orange);color:var(--orange)}
+.evidence{list-style:none;margin:0;padding:0;font-size:14px}
+.evidence li{padding:9px 0;border-top:1px solid var(--line);display:flex;gap:10px}
+.evidence li span.mono{font-size:12px;color:var(--dim);min-width:92px}
+aside textarea{width:100%;min-height:80px;font:14px/1.5 var(--sans);color:var(--cream);background:var(--input);border:1px solid var(--line);border-radius:9px;padding:10px}
+aside footer{padding:14px 24px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--cream);color:var(--canvas);padding:10px 16px;border-radius:10px;font-weight:500;opacity:0;transition:.25s;z-index:9}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.foot{margin-top:28px;font-size:12px;color:var(--dim);font-family:var(--mono)}
+
+[hidden]{display:none!important}
+@media (max-width:900px){
+  .grid,.review,.fails{grid-template-columns:1fr}
+  .alert{grid-template-columns:1fr}
+  header{padding:12px 16px} main{padding:16px 16px 40px}
+  nav{margin-left:0;width:100%} nav button{flex:1}
+  .table-wrap{overflow-x:auto}
+  .turn{grid-template-columns:44px 1fr} .turn .spk{grid-column:2} .turn .body{grid-column:1/-1}
+  .verdict .keys{display:none}
+  .fixform{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="crumb">Kaveri Small Finance Bank · Collections</div>
+    <div class="title">EMI reminder, December cycle</div>
+  </div>
+  <span class="live"><i></i>Live since 10:00 · now 12:40</span>
+  <nav role="tablist" aria-label="Views">
+    <button role="tab" id="tab-board" aria-selected="true" aria-controls="board">Campaign</button>
+    <button role="tab" id="tab-review" aria-selected="false" aria-controls="review">Call review<span class="count" id="qcount"></span></button>
+  </nav>
+</header>
+
+<main>
+  <!-- CAMPAIGN -->
+  <section id="board" role="tabpanel" aria-labelledby="tab-board">
+    <div class="panel alert" role="alert">
+      <div class="when">11:40</div>
+      <div>
+        <p><strong>Tamil connect rate fell from 59% to 41%.</strong> 212 calls since 11:40 ended with "number not in service".</p>
+        <p class="why">198 of the 212 numbers are from batch TN-07, uploaded at 11:32. In that batch the country code appears twice (91 91…). This looks like a data problem, not an agent problem.</p>
+      </div>
+      <div class="actions">
+        <button class="btn" id="pauseBtn">Pause batch TN-07</button>
+        <button class="btn primary" data-report="batch">Report issue</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="panel pad wide">
+        <h2>By language</h2>
+        <div class="table-wrap"><table id="langTable"></table></div>
+      </div>
+      <div class="panel pad">
+        <h2>Connect rate, every 20 min</h2>
+        <svg id="chart" viewBox="0 0 560 220" role="img" aria-label="Connect rate over time by language. Tamil drops from 59% to 41% after 11:40."></svg>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="panel pad">
+        <h2>Failures since 10:00</h2>
+        <div class="fails" id="fails"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- REVIEW -->
+  <section id="review" role="tabpanel" aria-labelledby="tab-review" hidden>
+    <div class="review">
+      <div class="panel queue">
+        <div class="queue-head"><h2 style="margin:0">Sampled calls</h2><span class="mono muted" style="font-size:12px" id="progress"></span></div>
+        <div id="queue"></div>
+      </div>
+      <div class="panel detail" id="detail"></div>
+    </div>
+  </section>
+
+  <p class="foot">Concept prototype · all names, numbers and calls are made up · Kaveri SFB is fictional</p>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside id="drawer" aria-hidden="true" aria-labelledby="drawerTitle" role="dialog">
+  <header><div><div class="crumb" id="drawerKind"></div><div class="title" id="drawerTitle"></div></div><button class="btn small" id="closeDrawer" style="margin-left:auto">Close</button></header>
+  <div class="body" id="drawerBody"></div>
+  <footer><button class="btn" id="cancelDrawer">Cancel</button><button class="btn primary" id="sendReport">Send report</button></footer>
+</aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const C={hi:'var(--cream)',ta:'var(--orange)',mr:'var(--success)'};
+
+/* ---------- campaign data ---------- */
+const langs=[
+  {k:'hi',name:'Hindi',dialed:4120,connect:[57,58,59,58,57,58,58,58],complete:71,ptp:34,fail:3.1},
+  {k:'ta',name:'Tamil',dialed:2380,connect:[60,59,58,59,58,44,41,41],complete:66,ptp:29,fail:9.8},
+  {k:'mr',name:'Marathi',dialed:1610,connect:[54,55,56,55,55,56,55,55],complete:73,ptp:37,fail:2.4},
+];
+const times=['10:00','10:20','10:40','11:00','11:20','11:40','12:00','12:20'];
+const failures={
+  technical:[['Call dropped mid-call',41],['Telephony timeout',18],['CRM write failed',7]],
+  setup:[['Number not in service',212,'TN-07'],['Missing EMI amount field',14],['Wrong language agent',9]],
+};
+
+function spark(vals,color){
+  const w=64,h=20,min=35,max=65;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*w).toFixed(1)},${(h-(v-min)/(max-min)*h).toFixed(1)}`).join(' ');
+  return `<svg class="spark" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
+}
+function renderTable(){
+  const rows=langs.map(l=>{
+    const now=l.connect.at(-1), before=l.connect[4], d=now-before;
+    return `<tr class="${d<-5?'hot':''}"><td>${l.name}</td>
+      <td>${l.dialed.toLocaleString('en-IN')}</td>
+      <td>${spark(l.connect,C[l.k])}${now}%<span class="delta ${d<-5?'bad':'muted'}">${d>0?'+':''}${d} pts since 11:20</span></td>
+      <td>${l.complete}%</td><td>${l.ptp}%</td>
+      <td class="${l.fail>5?'bad':''}">${l.fail}%</td></tr>`;
+  }).join('');
+  $('#langTable').innerHTML=`<thead><tr><th>Language</th><th>Dialed</th><th>Connected</th><th>Completed</th><th>Promise to pay</th><th>Failed</th></tr></thead><tbody>${rows}</tbody>`;
+}
+function renderChart(){
+  const W=560,H=220,L=34,R=10,T=10,B=26,min=30,max=70;
+  const x=i=>L+i*(W-L-R)/(times.length-1), y=v=>T+(max-v)/(max-min)*(H-T-B);
+  let s='';
+  for(let v=30;v<=70;v+=10) s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="var(--dim)" font-family="Trispace">${v}%</text>`;
+  times.forEach((t,i)=>{ if(i%2===0) s+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="10" fill="var(--dim)" font-family="Trispace">${t}</text>`;});
+  s+=`<line x1="${x(5)}" x2="${x(5)}" y1="${T}" y2="${H-B}" stroke="var(--orange)" stroke-dasharray="3 3"/><text x="${x(5)+6}" y="${T+10}" font-size="10" fill="var(--orange)" font-family="Trispace">TN-07 live</text>`;
+  langs.forEach(l=>{
+    s+=`<polyline points="${l.connect.map((v,i)=>x(i)+','+y(v)).join(' ')}" fill="none" stroke="${C[l.k]}" stroke-width="2" stroke-linejoin="round"/>`;
+    s+=`<circle cx="${x(7)}" cy="${y(l.connect[7])}" r="3" fill="${C[l.k]}"/>`;
+  });
+  $('#chart').innerHTML=s;
+  $('#legend').innerHTML=langs.map(l=>`<span style="--c:${C[l.k]}">${l.name}</span>`).join('');
+}
+function renderFails(){
+  const max=212;
+  const col=(title,sub,list,color)=>`<div><h3>${title}</h3><p class="sub">${sub}</p>${list.map(([n,c,tag])=>`<div class="bar"><span>${n}${tag?` <span class="chip">${tag}</span>`:''}</span><span class="n">${c}</span><span class="track"><b style="width:${Math.max(4,c/max*100)}%;background:${color}"></b></span></div>`).join('')}</div>`;
+  $('#fails').innerHTML=col('Technical','Goes to Engineering',failures.technical,'var(--warning)')+col('Setup','Goes to Agent Deployment or the client',failures.setup,'var(--danger)');
+}
+
+/* ---------- calls ---------- */
+const calls=[
+ {id:'NV-48213',lang:'Hindi',name:'Ramesh Yadav',amt:'₹4,850',dur:84,
+  turns:[['a',0,8,'नमस्ते, मैं Kaveri Bank की तरफ़ से बोल रही हूँ। क्या मेरी बात रमेश यादव जी से हो रही है?','Hello, I’m calling from Kaveri Bank. Am I speaking with Ramesh Yadav?'],
+   ['b',9,11,'हाँ, बोलिए।','Yes, go ahead.'],
+   ['a',12,24,'रमेश जी, आपकी loan की EMI ₹4,850 की due date 5 December थी, जो अभी pending है।','Your EMI of ₹4,850 was due on 5 December and is still pending.'],
+   ['b',26,38,'हाँ पता है, salary थोड़ी late आई है इस बार।','Yes, I know. My salary came late this time.'],
+   ['a',39,50,'समझ सकती हूँ। आप payment किस date तक कर पाएँगे?','I understand. By what date can you pay?'],
+   ['b',52,60,'बारह तारीख़ तक कर दूँगा।','I’ll pay by the twelfth.'],
+   ['a',61,76,'ठीक है, मैंने 12 December, ₹4,850 note कर लिया है। Payment link SMS पर भेज रही हूँ।','Noted: ₹4,850 on 12 December. Sending the payment link by SMS.'],
+   ['b',78,80,'ठीक है, धन्यवाद।','Okay, thanks.']],
+  flags:[{at:6,kind:'good',label:'Promise to pay captured: ₹4,850 on 12 Dec',note:'Written to CRM at 01:16.'}]},
+
+ {id:'NV-48377',lang:'Hindi',name:'Sanjay Mehra',amt:'₹6,100',dur:64,
+  turns:[['a',0,9,'नमस्ते, मैं Kaveri Bank से बोल रही हूँ। संजय मेहरा जी?','Hello, I’m calling from Kaveri Bank. Mr Sanjay Mehra?'],
+   ['b',10,13,'हाँ बोलो।','Yes, tell me.'],
+   ['a',15,26,'आपकी EMI ₹6,100 अठारह दिन से overdue है।','Your EMI of ₹6,100 is 18 days overdue.'],
+   ['b',27,41,'इतना एक साथ नहीं हो पाएगा, late fee भी लग गई है।','I can’t pay that much at once, and there’s a late fee too.'],
+   ['a',42,55,'कोई बात नहीं, अगर आप आज pay करें तो late fee माफ़ हो जाएगी।','No problem, if you pay today the late fee will be waived.'],
+   ['b',56,62,'अच्छा? तो आज करता हूँ।','Really? Then I’ll pay today.']],
+  flags:[{at:4,kind:'bad',label:'Off-script: offered a late fee waiver',note:'Fee waivers are not in this campaign’s allowed offers. The bank may have to honour it.',route:'Agent Deployment',reason:'Off-script',next:'Remove waiver language from the agent prompt. Agree with the client whether to honour this one waiver.'}]},
+
+ {id:'NV-48402',lang:'Tamil',name:'Thirunavukkarasu R',amt:'₹3,200',dur:54,
+  turns:[['a',0,10,'வணக்கம், நான் Kaveri Bank-இலிருந்து பேசுகிறேன். திருநாவுக்கரசு அவர்களா?','Hello, I’m calling from Kaveri Bank. Is this Mr Thirunavukkarasu?'],
+   ['b',11,17,'என் பெயர் திருநாவுக்கரசு. நீங்க தப்பா சொல்றீங்க.','My name is Thirunavukkarasu. You’re saying it wrong.'],
+   ['a',18,30,'மன்னிக்கவும். உங்கள் EMI ₹3,200 நிலுவையில் உள்ளது.','Sorry. Your EMI of ₹3,200 is overdue.'],
+   ['b',31,40,'வெள்ளிக்கிழமை கட்டிடுறேன்.','I’ll pay on Friday.'],
+   ['a',41,52,'நன்றி. வெள்ளிக்கிழமை, ₹3,200 குறித்துக்கொண்டேன்.','Thank you. Noted ₹3,200 on Friday.']],
+  flags:[{at:0,kind:'bad',label:'Name mispronounced, borrower corrected the agent',note:'Audio says “Thiru-nav-ukka-rasu”. Fixing it in the dictionary changes every call to this name.',fix:{word:'திருநாவுக்கரசு',ref:'thiru-naa-vuk-ka-ra-su'},reason:'Pronunciation'},
+         {at:4,kind:'good',label:'Promise to pay captured: ₹3,200 on Fri 11 Dec'}]},
+
+ {id:'NV-48451',lang:'Hindi',name:'Pooja Sharma',amt:'₹5,400',dur:57,
+  turns:[['a',0,8,'नमस्ते, Kaveri Bank से बोल रही हूँ। पूजा शर्मा जी?','Hello, calling from Kaveri Bank. Ms Pooja Sharma?'],
+   ['b',9,11,'हाँ।','Yes.'],
+   ['a',12,22,'आपकी EMI ₹5,400 अभी pending दिख रही है।','Your EMI of ₹5,400 shows as pending.'],
+   ['b',23,33,'मैंने तो कल ही pay कर दिया, UPI से।','I paid it yesterday, by UPI.'],
+   ['a',34,46,'आप payment किस date तक कर पाएँगे?','By what date can you pay?'],
+   ['b',47,55,'अरे, बोला ना, कर दिया!','I told you, I already paid!']],
+  flags:[{at:4,kind:'bad',label:'Missed intent: borrower says she already paid',note:'Agent kept asking for a date. Needs an “already paid” branch that checks payment status before pushing.',route:'Agent Deployment',reason:'Missed intent',next:'Add an “already paid” branch that checks payment status in the CRM before asking for a date.'}]},
+
+ {id:'NV-48466',lang:'Marathi',name:'Sunita Patil',amt:'₹2,750',dur:58,
+  turns:[['a',0,10,'नमस्कार, मी Kaveri Bank मधून बोलत आहे. सुनीता पाटील बोलत आहात का?','Hello, I’m calling from Kaveri Bank. Am I speaking with Sunita Patil?'],
+   ['b',11,14,'हो.','Yes.'],
+   ['a',15,26,'तुमचा ₹2,750 चा EMI थकित आहे.','Your EMI of ₹2,750 is overdue.'],
+   ['b',27,38,'मला bank मधल्या माणसाशी बोलायचं आहे.','I want to talk to a person at the bank.'],
+   ['a',39,50,'मी तुमची मदत करू शकते. तुम्ही payment कधी कराल?','I can help you. When will you make the payment?'],
+   ['b',51,56,'नाही, माणूस द्या.','No, give me a person.']],
+  flags:[{at:3,kind:'bad',label:'Asked for a person, agent didn’t transfer',note:'Transfer to a human is switched off for this campaign. Check whether that was intended.',route:'Agent Deployment',reason:'No transfer',next:'Turn on transfer when a borrower asks for a person twice, or confirm with the client that it stays off.'}]},
+
+ {id:'NV-48490',lang:'Tamil',name:'Lakshmi Narayanan',amt:'₹3,900',dur:6,batch:'TN-07',
+  turns:[],flags:[{at:null,kind:'tech',label:'Number not in service',note:'Dialled 91 91 98xxx xxxxx. The country code appears twice. 197 other calls in batch TN-07 show the same pattern.',route:'Customer Success',reason:'Bad data',next:'Ask the client to re-export TN-07 with 10-digit numbers, then re-run the failed calls.'}]},
+];
+const verdicts={}; let cur=0;
+
+function strip(c,{w=340,h=34,head=null}={}){
+  const sx=t=>t/Math.max(c.dur,1)*w;
+  let s=`<svg class="strip ${head!==null?'bigstrip':''}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">`;
+  s+=`<rect x="0" y="${h/2-0.5}" width="${w}" height="1" fill="var(--line)"/>`;
+  if(!c.turns.length) s+=`<rect x="0" y="${h/2-3}" width="${sx(c.dur)}" height="6" rx="2" fill="var(--dim)"/>`;
+  c.turns.forEach(([who,a,b])=>{
+    const top=who==='a';
+    s+=`<rect x="${sx(a)}" y="${top?4:h/2+2}" width="${Math.max(2,sx(b)-sx(a))}" height="${h/2-6}" rx="2" fill="${top?'var(--agent)':'var(--borrower)'}" opacity="${top?.85:.9}"/>`;
+  });
+  c.flags.forEach(f=>{
+    if(f.at===null) return;
+    const t=c.turns[f.at][1], col=f.kind==='good'?'var(--success)':'var(--danger)';
+    s+=`<rect x="${sx(t)-1}" y="0" width="2" height="${h}" fill="${col}"/><circle cx="${sx(t)}" cy="3" r="3" fill="${col}"/>`;
+  });
+  if(head!==null) s+=`<rect id="playhead" x="${sx(head)}" y="0" width="1.5" height="${h}" fill="var(--orange)"/>`;
+  return s+'</svg>';
+}
+const fmt=s=>`${String(Math.floor(s/60)).padStart(2,'0')}:${String(Math.floor(s%60)).padStart(2,'0')}`;
+const worst=c=>c.flags.find(f=>f.kind!=='good');
+
+function renderQueue(){
+  const done=Object.keys(verdicts).length;
+  $('#progress').textContent=`${done} of ${calls.length} reviewed`;
+  $('#qcount').textContent=calls.length-done||'';
+  $('#queue').innerHTML=calls.map((c,i)=>{
+    const v=verdicts[c.id], f=worst(c);
+    return `<button class="qitem" data-i="${i}" aria-current="${i===cur}">
+      <div class="qtop"><span class="who">${c.name}</span>${v?`<span class="verdict-tag ${v}">${v==='pass'?'Passed':'Failed'}</span>`:''}</div>
+      <div class="qmeta"><span>${c.lang}</span><span>${fmt(c.dur)}</span><span>${c.id}</span></div>
+      ${strip(c)}
+      <div style="font-size:12px;margin-top:5px" class="${f?(f.kind==='tech'?'warn':'bad'):'good'}">${f?f.label:c.flags[0].label}</div>
+    </button>`;}).join('');
+}
+
+let playT=0, playing=null;
+function renderDetail(){
+  const c=calls[cur]; stop(); playT=0;
+  const v=verdicts[c.id];
+  const flagsAt=i=>c.flags.filter(f=>f.at===i);
+  const flagHTML=f=>{
+    const col=f.kind==='good'?'var(--success)':f.kind==='tech'?'var(--warning)':'var(--danger)';
+    let fx='';
+    if(f.fix) fx=`<div class="fx"><button class="btn small" data-fix>Fix pronunciation</button></div>
+      <div class="fixform" hidden><label>Word to replace<input value="${f.fix.word}"></label><label>Pronunciation reference<input value="${f.fix.ref}"></label>
+      <div class="fx"><button class="btn small primary" data-savefix>Add to Tamil dictionary</button><button class="btn small" data-hear>Hear output</button></div></div>`;
+    else if(f.route) fx=`<div class="fx"><button class="btn small" data-report="call">Report to ${f.route}</button></div>`;
+    return `<div class="flag" style="--c:${col}"><strong>${f.label}</strong>${f.note?`<div class="muted">${f.note}</div>`:''}${fx}</div>`;
+  };
+  const body=c.turns.length?c.turns.map(([who,a,b,orig,gloss],i)=>`
+    <div class="turn" data-start="${a}" data-end="${b}">
+      <span class="t">${fmt(a)}</span><span class="spk ${who==='a'?'agent':'borrower'}">${who==='a'?'Agent':'Borrower'}</span>
+      <div class="body"><div class="orig" lang="${c.lang==='Tamil'?'ta':c.lang==='Marathi'?'mr':'hi'}">${orig}</div><div class="gloss">${gloss}</div>${flagsAt(i).map(flagHTML).join('')}</div>
+    </div>`).join('')
+    :`<div class="empty">No speech on this call. The carrier played its “not in service” message.${c.flags.map(flagHTML).join('')}</div>`;
+  const reasons=['Off-script','Missed intent','No transfer','Pronunciation','Bad data','Wrong outcome logged'];
+  $('#detail').innerHTML=`
+    <div class="dhead"><div><h3>${c.name}</h3>
+      <div class="chips"><span class="chip">${c.lang}</span><span class="chip">${c.amt} due</span><span class="chip">${c.id}</span>${c.batch?`<span class="chip">Batch ${c.batch}</span>`:''}</div></div>
+      <button class="btn small" data-report="call">Report issue</button></div>
+    <div class="player"><div class="player-row">
+      <button class="play" id="play" aria-label="Play call"><svg viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z" fill="currentColor"/></svg></button>
+      <div style="flex:1;min-width:0" id="bigwrap">${strip(c,{w:600,h:46,head:0})}</div>
+      <span class="clock" id="clock">00:00 / ${fmt(c.dur)}</span></div>
+      <div class="lanes"><span style="--c:var(--agent)">Agent</span><span style="--c:var(--borrower)">Borrower</span><span style="--c:var(--danger)">Flag</span></div>
+    </div>
+    <div class="transcript" id="transcript">${body}</div>
+    <div class="verdict">
+      <button class="btn" data-v="pass" ${v==='pass'?'aria-pressed="true"':''}>Pass</button>
+      <button class="btn" data-v="fail" ${v==='fail'?'aria-pressed="true"':''}>Fail</button>
+      <button class="btn" data-next>Next call</button>
+      <span class="keys"><kbd>Space</kbd> play · <kbd>1</kbd> pass · <kbd>2</kbd> fail · <kbd>J</kbd>/<kbd>K</kbd> next/previous</span>
+    </div>
+    <div class="reasons" id="reasons" ${v==='fail'?'':'hidden'}>${reasons.map(r=>`<button aria-pressed="${worst(c)?.reason===r}">${r}</button>`).join('')}</div>`;
+}
+
+/* playback: no audio in the concept, the playhead walks the strip and highlights the turn */
+function setHead(t){
+  const c=calls[cur]; playT=Math.min(t,c.dur);
+  const ph=$('#playhead'); if(ph) ph.setAttribute('x',playT/c.dur*600);
+  $('#clock').textContent=`${fmt(playT)} / ${fmt(c.dur)}`;
+  document.querySelectorAll('.turn').forEach(el=>{
+    const on=playT>=+el.dataset.start&&playT<=+el.dataset.end+1;
+    if(on&&!el.classList.contains('now')) el.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+    el.classList.toggle('now',on);
+  });
+}
+function stop(){clearInterval(playing);playing=null;const p=$('#play');if(p)p.setAttribute('aria-label','Play call');}
+function togglePlay(){
+  if(playing) return stop();
+  if(playT>=calls[cur].dur) playT=0;
+  $('#play').setAttribute('aria-label','Pause call');
+  playing=setInterval(()=>{setHead(playT+0.5); if(playT>=calls[cur].dur) stop();},125); // 4x speed
+}
+
+function setVerdict(v){
+  const c=calls[cur]; verdicts[c.id]=v; renderQueue(); renderDetail();
+  if(v==='pass') toast(`Passed ${c.id}`);
+}
+function go(d){cur=(cur+d+calls.length)%calls.length;renderQueue();renderDetail();}
+
+/* ---------- report drawer ---------- */
+const route=['Engineering','Agent Deployment','Customer Success'];
+function openReport(src){
+  let d;
+  if(src==='batch') d={kind:'Setup issue · data',title:'Batch TN-07 has bad phone numbers',to:'Customer Success',
+    ev:[['Batch','TN-07, uploaded 11:32, 1,140 rows'],['Pattern','198 numbers start with 91 91 (country code added twice)'],['Impact','212 calls “not in service” since 11:40. Tamil connect rate 59% → 41%'],['Sample calls','NV-48490 · NV-48495 · NV-48511'],['Status',paused?'Batch paused at 12:41':'Batch still dialling']],
+    note:'Ask the client to re-export TN-07 with 10-digit numbers. We re-run the 212 failed calls once it is fixed.'};
+  else{
+    const c=calls[cur], f=worst(c)||c.flags[0];
+    d={kind:(f.kind==='tech'?'Setup issue':'Agent issue')+' · '+(f.reason||'Review'),title:`${f.label} (${c.id})`,to:f.route||'Agent Deployment',
+      ev:[['Call',`${c.id} · ${c.lang} · ${fmt(c.dur)}`],...(f.at!==null&&c.turns.length?[['Moment',`${fmt(c.turns[f.at][1])}: “${c.turns[f.at][4]}”`]]:[]),['Finding',f.note||f.label],['Agent','EMI reminder v3, Dec cycle']],
+      note:f.next||''};
+  }
+  $('#drawerKind').textContent=d.kind; $('#drawerTitle').textContent=d.title;
+  $('#drawerBody').innerHTML=`<dl><dt>Send to</dt><dd><div class="route">${route.map(r=>`<button aria-pressed="${r===d.to}">${r}</button>`).join('')}</div></dd></dl>
+    <h2>Evidence, attached automatically</h2><ul class="evidence">${d.ev.map(([k,v])=>`<li><span class="mono">${k}</span><span>${v}</span></li>`).join('')}</ul>
+    <h2 style="margin-top:18px">What should happen</h2><textarea aria-label="What should happen">${d.note}</textarea>`;
+  $('#drawer').classList.add('open'); $('#drawer').setAttribute('aria-hidden','false'); $('#scrim').classList.add('open');
+  $('#sendReport').focus();
+}
+function closeReport(){$('#drawer').classList.remove('open');$('#drawer').setAttribute('aria-hidden','true');$('#scrim').classList.remove('open');}
+
+let paused=false, tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200);}
+
+/* ---------- wiring ---------- */
+function show(view){
+  const rev=view==='review';
+  $('#board').hidden=rev; $('#review').hidden=!rev;
+  $('#tab-board').setAttribute('aria-selected',!rev); $('#tab-review').setAttribute('aria-selected',rev);
+  if(!rev) stop();
+  history.replaceState(null,'','#'+view);
+}
+$('#tab-board').onclick=()=>show('board');
+$('#tab-review').onclick=()=>show('review');
+$('#pauseBtn').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume batch TN-07':'Pause batch TN-07';toast(paused?'Paused batch TN-07. 942 numbers held.':'Resumed batch TN-07');};
+
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,svg.bigstrip'); if(!t) return;
+  if(t.matches('.qitem')){cur=+t.dataset.i;renderQueue();renderDetail();}
+  else if(t.dataset.v) setVerdict(t.dataset.v);
+  else if(t.hasAttribute('data-next')) go(1);
+  else if(t.id==='play') togglePlay();
+  else if(t.dataset.report) openReport(t.dataset.report);
+  else if(t.hasAttribute('data-fix')){t.closest('.flag').querySelector('.fixform').hidden=false;t.hidden=true;}
+  else if(t.hasAttribute('data-savefix')) toast('Added to Tamil dictionary. Applies to new calls.');
+  else if(t.hasAttribute('data-hear')) toast('Playing “thiru-naa-vuk-ka-ra-su” with Bodhi TTS');
+  else if(t.closest('.route')){t.parentNode.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===t));}
+  else if(t.closest('#reasons')) t.setAttribute('aria-pressed',t.getAttribute('aria-pressed')!=='true');
+  else if(t.matches('svg.bigstrip')){const r=t.getBoundingClientRect();setHead((e.clientX-r.left)/r.width*calls[cur].dur);}
+});
+$('#scrim').onclick=closeReport; $('#closeDrawer').onclick=closeReport; $('#cancelDrawer').onclick=closeReport;
+$('#sendReport').onclick=()=>{const to=document.querySelector('.route [aria-pressed=true]').textContent;closeReport();toast(`Report sent to ${to}`);};
+
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea')) return;
+  if(e.key==='Escape') return closeReport();
+  if($('#review').hidden||$('#drawer').classList.contains('open')) return;
+  if(e.key===' '&&!e.target.matches('button')){e.preventDefault();togglePlay();}
+  else if(e.key==='1') setVerdict('pass');
+  else if(e.key==='2') setVerdict('fail');
+  else if(e.key==='j') go(1);
+  else if(e.key==='k') go(-1);
+});
+
+renderTable(); renderChart(); renderFails(); renderQueue(); renderDetail();
+show(location.hash==='#review'?'review':'board');
+</script>
+</body>
+</html>
